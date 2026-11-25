@@ -6,6 +6,7 @@ import { ApiService } from '../../core/api.service';
 import { ScratchCardComponent } from '../../core/scratch-card.component';
 import { BankDataComponent } from '../../core/bank-data.component';
 import { bankDataText, organizerWaUrl } from '../../core/bank-data';
+import { sharePublicRaffle } from '../../core/share';
 import { ToastService } from '../../core/toast.service';
 import { ModalService } from '../../core/modal.service';
 import { firstValueFrom } from 'rxjs';
@@ -107,6 +108,7 @@ interface BoardData {
               <app-bank-data />
 
               <button class="btn-wa-big" (click)="sendAllWhatsApp()">📲 Enviar a la organizadora por WhatsApp</button>
+              <button class="btn-share-social" (click)="shareRaffle()">🎉 Invitar amigas / Compartir sorteo</button>
               @if (paidReported()) {
                 <p class="ss-pay-hint">✅ Ya avisamos a la organizadora que pagaste. Ella confirmará tu pago.</p>
               } @else {
@@ -639,6 +641,22 @@ interface BoardData {
       .btn-wa-big:hover {
         transform: translateY(-2px);
         box-shadow: 0 14px 36px rgba(37,211,102,0.4);
+      }
+      .btn-share-social {
+        width: 100%;
+        padding: 13px 16px;
+        border: 1px solid rgba(255,255,255,0.22);
+        border-radius: 14px;
+        background: rgba(255,255,255,0.08);
+        color: #fff;
+        font-size: 14px;
+        font-weight: 700;
+        cursor: pointer;
+        margin-top: 10px;
+        transition: all 0.2s;
+      }
+      .btn-share-social:hover {
+        background: rgba(255,255,255,0.15);
       }
       .btn-back {
         display: block;
@@ -1219,6 +1237,11 @@ export class BoardComponent implements OnInit, OnDestroy {
     msg += 'Voy a pagar y te mando la captura. Por favor confirma mis boletos. ¡Gracias! 🍀';
     window.open(organizerWaUrl(msg), '_blank');
     this.toast.success('WhatsApp abierto', 'Envía el mensaje a la organizadora');
+  }
+
+  shareRaffle() {
+    const r = this.data();
+    void sharePublicRaffle(this.slug, r?.title, r?.prize, r?.price_min, r?.price_max);
   }
 
   scratchClaimed(card: BoardCard) {

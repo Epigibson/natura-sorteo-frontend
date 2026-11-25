@@ -7,6 +7,7 @@ import { ToastService } from '../../core/toast.service';
 import { ScratchCardComponent } from '../../core/scratch-card.component';
 import { BankDataComponent } from '../../core/bank-data.component';
 import { BANK_DATA, organizerWaUrl } from '../../core/bank-data';
+import { sharePublicRaffle } from '../../core/share';
 import { AccessCheck, PublicRaffle } from '../../core/models';
 
 type Paso = 'acceso' | 'registro' | 'raspa' | 'resultado' | 'ganador' | 'error-acceso';
@@ -122,6 +123,9 @@ type Paso = 'acceso' | 'registro' | 'raspa' | 'resultado' | 'ganador' | 'error-a
               </div>
               <button class="btn-wa" (click)="sendWhatsApp()">
                 📲 Enviar mis datos por WhatsApp
+              </button>
+              <button class="btn-share" (click)="shareRaffle()">
+                🎉 Invitar amigas / Compartir sorteo
               </button>
             }
             @if (error()) {
@@ -255,6 +259,18 @@ type Paso = 'acceso' | 'registro' | 'raspa' | 'resultado' | 'ganador' | 'error-a
         background: #25d366;
         color: #fff;
         font-size: 15px;
+        font-weight: 700;
+        cursor: pointer;
+      }
+      .btn-share {
+        width: 100%;
+        margin-top: 8px;
+        padding: 12px 14px;
+        border: 1.5px solid #1b5e20;
+        border-radius: 14px;
+        background: #fff;
+        color: #1b5e20;
+        font-size: 14px;
         font-weight: 700;
         cursor: pointer;
       }
@@ -492,6 +508,11 @@ export class PlayComponent implements OnInit {
       `CLABE: ${BANK_DATA.clabe}\n` +
       `Tarjeta: ${BANK_DATA.cardNumber}`;
     window.open(organizerWaUrl(texto), '_blank');
+  }
+
+  shareRaffle() {
+    const r = this.raffle();
+    void sharePublicRaffle(this.slug, r?.title, r?.prize, r?.price_min, r?.price_max);
   }
 
   minPrice() {
