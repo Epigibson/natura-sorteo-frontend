@@ -24,6 +24,7 @@ export interface Raffle {
   ticket_count: number;
   status: 'draft' | 'open' | 'closed' | 'drawing' | 'drawn';
   draw_date?: string | null;
+  image_url?: string | null;
   notes?: string | null;
   created_at: string;
   drawn_at?: string | null;
@@ -96,4 +97,24 @@ export interface AccessCheck {
 export interface AppSettings {
   auto_release_enabled: boolean;
   auto_release_hours: number;
+}
+
+export interface MarketingSettings {
+  auto_wa_on_pay: boolean;
+  auto_wa_on_draw: boolean;
+  auto_fb_on_create: boolean;
+  auto_fb_milestones: boolean;
+  public_base_url: string;
+  fb_page_id: string;
+  fb_token_configured: boolean;
+  evolution_configured: boolean;
+  fb_page_access_token?: string | null;
+}
+
+export interface MarketingStatus {
+  past_participants_count: number;
+  unpaid_with_phone_count: number;
+  fb_posts: string[];
+  fb_configured: boolean;
+  evolution_configured: boolean;
 }

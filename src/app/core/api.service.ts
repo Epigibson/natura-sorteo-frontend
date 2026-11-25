@@ -4,6 +4,8 @@ import { Observable, timeout } from 'rxjs';
 import {
   AccessCheck,
   AppSettings,
+  MarketingSettings,
+  MarketingStatus,
   PublicRaffle,
   Raffle,
   RaffleStats,
@@ -161,6 +163,59 @@ export class ApiService {
 
   updateSettings(body: AppSettings): Observable<AppSettings> {
     return this.http.put<AppSettings>(`${API}/settings`, body);
+  }
+
+  // ---------- Marketing y Automatización ----------
+  getMarketingSettings(): Observable<MarketingSettings> {
+    return this.http.get<MarketingSettings>(`${API}/marketing/settings`);
+  }
+
+  updateMarketingSettings(body: Partial<MarketingSettings>): Observable<MarketingSettings> {
+    return this.http.put<MarketingSettings>(`${API}/marketing/settings`, body);
+  }
+
+  getMarketingStatus(raffleId: string): Observable<MarketingStatus> {
+    return this.http.get<MarketingStatus>(`${API}/raffles/${raffleId}/marketing/status`);
+  }
+
+  remindUnpaid(raffleId: string, baseUrl: string): Observable<{ sent: number; failed: number; recipients: number }> {
+    return this.http
+      .post<{ sent: number; failed: number; recipients: number }>(
+        `${API}/raffles/${raffleId}/marketing/remind-unpaid`,
+        { base_url: baseUrl },
+      )
+      .pipe(timeout(180000));
+  }
+
+  invitePastParticipants(raffleId: string, baseUrl: string): Observable<{ sent: number; failed: number; recipients: number }> {
+    return this.http
+      .post<{ sent: number; failed: number; recipients: number }>(
+        `${API}/raffles/${raffleId}/marketing/invite-past`,
+        { base_url: baseUrl },
+      )
+      .pipe(timeout(180000));
+  }
+
+  sendPostDrawCampaign(
+    raffleId: string,
+    body: { base_url: string; bonus_amount: number; min_order: number },
+  ): Observable<{ sent: number; failed: number; recipients: number }> {
+    return this.http
+      .post<{ sent: number; failed: number; recipients: number }>(
+        `${API}/raffles/${raffleId}/marketing/post-draw`,
+        body,
+      )
+      .pipe(timeout(180000));
+  }
+
+  publishFacebook(
+    raffleId: string,
+    body: { kind: 'launch' | 'milestone_50' | 'milestone_80' | 'winner'; base_url: string; force?: boolean },
+  ): Observable<{ ok: boolean; kind: string; post_id: string; message: string }> {
+    return this.http.post<{ ok: boolean; kind: string; post_id: string; message: string }>(
+      `${API}/raffles/${raffleId}/marketing/facebook`,
+      body,
+    );
   }
 
   // ---------- Público ----------

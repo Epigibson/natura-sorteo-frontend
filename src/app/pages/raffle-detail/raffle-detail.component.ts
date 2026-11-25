@@ -8,12 +8,13 @@ import { ToastService } from '../../core/toast.service';
 import { ModalService } from '../../core/modal.service';
 import { bankDataText } from '../../core/bank-data';
 import { DrawStageComponent, DrawWinner } from '../../core/draw-stage.component';
+import { MarketingKitComponent } from '../../core/marketing-kit.component';
 import { Raffle, RaffleStats, Ticket } from '../../core/models';
 
 @Component({
   selector: 'app-raffle-detail',
   standalone: true,
-  imports: [CommonModule, FormsModule, RouterLink, DrawStageComponent],
+  imports: [CommonModule, FormsModule, RouterLink, DrawStageComponent, MarketingKitComponent],
   template: `
     @if (raffle(); as r) {
       <div class="page">
@@ -107,6 +108,8 @@ import { Raffle, RaffleStats, Ticket } from '../../core/models';
             </div>
           </div>
         }
+
+        <app-marketing-kit [raffle]="r" [stats]="stats()" [isAdmin]="isAdmin()" />
 
         <div class="toolbar">
           <h2>Boletos ({{ tickets().length }})</h2>

@@ -1,5 +1,6 @@
 import { Component, OnInit, signal, computed } from '@angular/core';
 import { CommonModule } from '@angular/common';
+import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { ApiService } from '../../core/api.service';
 import { AuthService } from '../../core/auth.service';
@@ -8,7 +9,7 @@ import { ToastService } from '../../core/toast.service';
 @Component({
   selector: 'app-settings',
   standalone: true,
-  imports: [CommonModule, RouterLink],
+  imports: [CommonModule, FormsModule, RouterLink],
   template: `
     <div class="page">
       <a routerLink="/dashboard" class="back">← Dashboard</a>
@@ -75,6 +76,73 @@ import { ToastService } from '../../core/toast.service';
               {{ saving() ? 'Guardando…' : 'Guardar cambios' }}
             </button>
             @if (saved()) {
+              <span class="ok">✓ Guardado</span>
+            }
+          </div>
+        </div>
+
+        <div class="card mkt-card">
+          <div class="c-head">
+            <span class="c-icon" aria-hidden="true">📣</span>
+            <div>
+              <h2>Automatización de Marketing</h2>
+              <p class="c-desc">
+                Dispara mensajes automáticos por WhatsApp (Evolution API) y publicaciones
+                en tu Página de Facebook (Meta Graph API).
+              </p>
+            </div>
+          </div>
+
+          <div class="mkt-toggles">
+            <label class="mkt-check">
+              <input type="checkbox" [(ngModel)]="mkt.auto_wa_on_pay" />
+              <span>Enviar confirmación + referido 1+1 por WhatsApp al cobrar boleto</span>
+            </label>
+            <label class="mkt-check">
+              <input type="checkbox" [(ngModel)]="mkt.auto_wa_on_draw" />
+              <span>Enviar aviso al ganador + bono rescate Natura al sortear</span>
+            </label>
+            <label class="mkt-check">
+              <input type="checkbox" [(ngModel)]="mkt.auto_fb_on_create" />
+              <span>Publicar en Página de Facebook al crear sorteo</span>
+            </label>
+            <label class="mkt-check">
+              <input type="checkbox" [(ngModel)]="mkt.auto_fb_milestones" />
+              <span>Publicar avance automático en Facebook al llegar al 50% y 80% pagado</span>
+            </label>
+          </div>
+
+          <div class="field">
+            <label for="pubUrl">URL pública del sitio (para enlaces en mensajes)</label>
+            <input id="pubUrl" type="url" class="txt-input" [(ngModel)]="mkt.public_base_url" placeholder="https://tu-sitio.vercel.app" />
+          </div>
+
+          <div class="field">
+            <label for="fbPageId">Facebook Page ID</label>
+            <input id="fbPageId" type="text" class="txt-input" [(ngModel)]="mkt.fb_page_id" placeholder="Ej. 123456789012345" />
+          </div>
+
+          <div class="field">
+            <label for="fbToken">
+              Facebook Page Access Token
+              @if (fbTokenConfigured()) {
+                <span class="ok">✓ Configurado</span>
+              }
+            </label>
+            <input
+              id="fbToken"
+              type="password"
+              class="txt-input"
+              [(ngModel)]="fbTokenInput"
+              [placeholder]="fbTokenConfigured() ? '•••••••• (dejar vacío para conservar)' : 'Pega aquí tu Page Access Token'"
+            />
+          </div>
+
+          <div class="actions">
+            <button class="save" (click)="saveMarketing()" [disabled]="savingMkt()">
+              {{ savingMkt() ? 'Guardando…' : 'Guardar automatización' }}
+            </button>
+            @if (savedMkt()) {
               <span class="ok">✓ Guardado</span>
             }
           </div>
@@ -157,6 +225,18 @@ import { ToastService } from '../../core/toast.service';
     .hint-off { margin-top: 16px; padding: 12px 14px; background: #fef3c7; border-radius: 10px; color: #92400e; }
 
     .actions { display: flex; align-items: center; gap: 14px; margin-top: 22px; }
+    .mkt-card { margin-top: 20px; }
+    .mkt-toggles { display: flex; flex-direction: column; gap: 10px; margin-bottom: 18px; }
+    .mkt-check { display: flex; align-items: center; gap: 10px; font-size: 14px; color: #1f2937; cursor: pointer; }
+    .txt-input {
+      width: 100%;
+      max-width: 480px;
+      padding: 10px 12px;
+      border: 1px solid #d1d5db;
+      border-radius: 10px;
+      font-size: 14px;
+      box-sizing: border-box;
+    }
     .save {
       padding: 11px 24px;
       border: none;
@@ -185,6 +265,18 @@ export class SettingsComponent implements OnInit {
   private initialHours = signal(48);
 
   isAdmin = signal(false);
+  savingMkt = signal(false);
+  savedMkt = signal(false);
+  fbTokenConfigured = signal(false);
+  fbTokenInput = '';
+  mkt = {
+    auto_wa_on_pay: true,
+    auto_wa_on_draw: true,
+    auto_fb_on_create: false,
+    auto_fb_milestones: true,
+    public_base_url: '',
+    fb_page_id: '',
+  };
 
   dirty = computed(
     () =>
@@ -224,6 +316,20 @@ export class SettingsComponent implements OnInit {
         this.toast.error('No se pudo cargar la configuración');
       },
     });
+    this.api.getMarketingSettings().subscribe({
+      next: (m) => {
+        this.mkt = {
+          auto_wa_on_pay: m.auto_wa_on_pay,
+          auto_wa_on_draw: m.auto_wa_on_draw,
+          auto_fb_on_create: m.auto_fb_on_create,
+          auto_fb_milestones: m.auto_fb_milestones,
+          public_base_url: m.public_base_url || window.location.origin,
+          fb_page_id: m.fb_page_id || '',
+        };
+        this.fbTokenConfigured.set(m.fb_token_configured);
+      },
+      error: () => {},
+    });
   }
 
   onToggle(e: Event): void {
@@ -262,5 +368,28 @@ export class SettingsComponent implements OnInit {
           this.toast.error(err?.error?.detail || 'No se pudo guardar');
         },
       });
+  }
+
+  saveMarketing(): void {
+    if (this.savingMkt()) return;
+    this.savingMkt.set(true);
+    this.savedMkt.set(false);
+    const payload: Record<string, unknown> = { ...this.mkt };
+    if (this.fbTokenInput.trim()) {
+      payload['fb_page_access_token'] = this.fbTokenInput.trim();
+    }
+    this.api.updateMarketingSettings(payload).subscribe({
+      next: (m) => {
+        this.fbTokenConfigured.set(m.fb_token_configured);
+        this.fbTokenInput = '';
+        this.savingMkt.set(false);
+        this.savedMkt.set(true);
+        this.toast.success('Automatización guardada');
+      },
+      error: (err) => {
+        this.savingMkt.set(false);
+        this.toast.error(err?.error?.detail || 'No se pudo guardar');
+      },
+    });
   }
 }
