@@ -187,9 +187,12 @@ export class ApiService {
       .pipe(timeout(180000));
   }
 
-  invitePastParticipants(raffleId: string, baseUrl: string): Observable<{ sent: number; failed: number; recipients: number }> {
+  invitePastParticipants(
+    raffleId: string,
+    baseUrl: string,
+  ): Observable<{ sent: number; failed: number; recipients: number; remaining?: number }> {
     return this.http
-      .post<{ sent: number; failed: number; recipients: number }>(
+      .post<{ sent: number; failed: number; recipients: number; remaining?: number }>(
         `${API}/raffles/${raffleId}/marketing/invite-past`,
         { base_url: baseUrl },
       )

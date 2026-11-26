@@ -537,7 +537,9 @@ export class MarketingKitComponent implements OnInit, OnChanges {
     this.api.invitePastParticipants(this.raffle.id, window.location.origin).subscribe({
       next: (res) => {
         this.busy.set('');
-        this.toast.success('Invitaciones enviadas', `${res.sent} enviado(s), ${res.failed} fallo(s)`);
+        const rem = res.remaining ?? 0;
+        const extra = rem > 0 ? ` · Quedan ${rem} en cola (espera 2 min para la siguiente tanda)` : '';
+        this.toast.success('Invitaciones enviadas', `${res.sent} enviado(s), ${res.failed} fallo(s)${extra}`);
         this.loadStatus();
       },
       error: (err) => {
