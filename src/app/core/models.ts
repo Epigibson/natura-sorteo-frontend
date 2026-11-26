@@ -117,4 +117,11 @@ export interface MarketingStatus {
   fb_posts: string[];
   fb_configured: boolean;
   evolution_configured: boolean;
+  past_invite_job?: {
+    status: string;
+    total: number;
+    sent: number;
+    failed: number;
+    remaining: number;
+  } | null;
 }

@@ -79,14 +79,21 @@ type CopyTab = 'fb_page' | 'fb_group' | 'scarcity' | 'referral' | 'rescue';
               <div class="mk-auto-item">
                 <div>
                   <strong>🎟️ Invitar ex-participantes</strong>
-                  <small>{{ status()?.past_participants_count ?? 0 }} persona(s) de sorteos pasados</small>
+                  @if (status()?.past_invite_job?.status === 'running') {
+                    <small>
+                      ⏳ Enviando automático en segundo plano:
+                      {{ status()!.past_invite_job!.sent }} enviado(s), faltan {{ status()!.past_invite_job!.remaining }} (pausas de 3 min)
+                    </small>
+                  } @else {
+                    <small>{{ status()?.past_participants_count ?? 0 }} persona(s) pendientes de sorteos pasados</small>
+                  }
                 </div>
                 <button
                   class="mk-btn mk-btn-wa"
                   (click)="runInvitePast()"
-                  [disabled]="busy() !== '' || !isAdmin || raffle.status === 'drawn' || (status()?.past_participants_count ?? 0) === 0"
+                  [disabled]="busy() !== '' || !isAdmin || raffle.status === 'drawn' || status()?.past_invite_job?.status === 'running' || (status()?.past_participants_count ?? 0) === 0"
                 >
-                  {{ busy() === 'past' ? 'Enviando…' : 'Invitar' }}
+                  {{ status()?.past_invite_job?.status === 'running' ? 'En curso…' : (busy() === 'past' ? 'Iniciando…' : 'Invitar todos') }}
                 </button>
               </div>
 
@@ -528,18 +535,19 @@ export class MarketingKitComponent implements OnInit, OnChanges {
   async runInvitePast(): Promise<void> {
     const n = this.status()?.past_participants_count ?? 0;
     const ok = await this.modal.confirm({
-      title: 'Invitar ex-participantes',
-      message: `Se enviará invitación por WhatsApp a ${n} persona(s) de sorteos anteriores que aún no participan aquí.`,
-      confirmLabel: 'Invitar',
+      title: 'Invitar ex-participantes en automático',
+      message: `Se enviarán invitaciones por WhatsApp a ${n} persona(s) en tandas seguras de 12 con pausas de 3 min. Puedes cerrar esta pantalla y seguirá solo.`,
+      confirmLabel: 'Iniciar envío automático',
     });
     if (!ok) return;
     this.busy.set('past');
     this.api.invitePastParticipants(this.raffle.id, window.location.origin).subscribe({
       next: (res) => {
         this.busy.set('');
-        const rem = res.remaining ?? 0;
-        const extra = rem > 0 ? ` · Quedan ${rem} en cola (espera 2 min para la siguiente tanda)` : '';
-        this.toast.success('Invitaciones enviadas', `${res.sent} enviado(s), ${res.failed} fallo(s)${extra}`);
+        this.toast.success(
+          'Envío automático iniciado',
+          `Se enviarán ${res.recipients} invitaciones en tandas de 12 (pausas de 3 min). Ya no necesitas hacer nada más.`,
+        );
         this.loadStatus();
       },
       error: (err) => {
