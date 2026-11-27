@@ -32,6 +32,7 @@ interface BoardData {
   free_count: number;
   participating_folios?: number[];
   drawn_at?: string | null;
+  organizer_whatsapp?: string | null;
   cards: BoardCard[];
 }
 
@@ -1235,7 +1236,7 @@ export class BoardComponent implements OnInit, OnDestroy {
     msg += '\n💰 Total: $' + results.reduce((a, r2) => a + r2.amount, 0);
     msg += '\n\n' + bankDataText() + '\n\n';
     msg += 'Voy a pagar y te mando la captura. Por favor confirma mis boletos. ¡Gracias! 🍀';
-    window.open(organizerWaUrl(msg), '_blank');
+    window.open(organizerWaUrl(msg, r?.organizer_whatsapp), '_blank');
     this.toast.success('WhatsApp abierto', 'Envía el mensaje a la organizadora');
   }
 

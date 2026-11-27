@@ -80,6 +80,7 @@ export interface PublicRaffle {
   drawn: boolean;
   winner_folio?: number | null;
   winner_name?: string | null;
+  organizer_whatsapp?: string | null;
 }
 
 export interface AccessCheck {

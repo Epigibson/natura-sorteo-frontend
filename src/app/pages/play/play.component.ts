@@ -507,7 +507,7 @@ export class PlayComponent implements OnInit {
       `Cuenta: ${BANK_DATA.accountNumber}\n` +
       `CLABE: ${BANK_DATA.clabe}\n` +
       `Tarjeta: ${BANK_DATA.cardNumber}`;
-    window.open(organizerWaUrl(texto), '_blank');
+    window.open(organizerWaUrl(texto, r?.organizer_whatsapp), '_blank');
   }
 
   shareRaffle() {
