@@ -115,8 +115,9 @@ type CopyTab = 'fb_page' | 'fb_group' | 'scarcity' | 'referral' | 'rescue';
 
               <div class="mk-auto-item mk-fb-row">
                 <div>
-                  <strong>📘 Publicar en Página de Facebook</strong>
+                  <strong>📘 Publicar en Página de Facebook (100% automático)</strong>
                   <small>
+                    Sube imagen promo + texto + primer comentario con enlace en 1 clic.
                     Publicados: {{ (status()?.fb_posts?.length || 0) > 0 ? status()!.fb_posts.join(', ') : 'ninguno aún' }}
                   </small>
                 </div>
@@ -364,98 +365,121 @@ export class MarketingKitComponent implements OnInit, OnChanges {
     this.toast.success('Texto copiado', 'Listo para pegar en Facebook o WhatsApp');
   }
 
-  async downloadPromoPng(): Promise<void> {
-    this.generatingPng.set(true);
-    try {
-      const r = this.raffle;
-      const free = this.stats?.free ?? r.ticket_count;
-      const canvas = document.createElement('canvas');
-      canvas.width = 1080;
-      canvas.height = 1080;
-      const ctx = canvas.getContext('2d');
-      if (!ctx) throw new Error('Canvas no disponible');
+  private async _buildPromoPngDataUrl(
+    kind: 'launch' | 'milestone_50' | 'milestone_80' | 'winner' = 'launch',
+  ): Promise<string> {
+    const r = this.raffle;
+    const free = this.stats?.free ?? r.ticket_count;
+    const canvas = document.createElement('canvas');
+    canvas.width = 1080;
+    canvas.height = 1080;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) throw new Error('Canvas no disponible');
 
-      // Fondo degradado Natura
-      const grad = ctx.createLinearGradient(0, 0, 1080, 1080);
-      grad.addColorStop(0, '#0b3b14');
-      grad.addColorStop(0.55, '#1b5e20');
-      grad.addColorStop(1, '#2e7d32');
-      ctx.fillStyle = grad;
-      ctx.fillRect(0, 0, 1080, 1080);
+    // Fondo degradado Natura
+    const grad = ctx.createLinearGradient(0, 0, 1080, 1080);
+    grad.addColorStop(0, '#0b3b14');
+    grad.addColorStop(0.55, '#1b5e20');
+    grad.addColorStop(1, '#2e7d32');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, 1080, 1080);
 
-      // Tarjeta blanca central
-      ctx.fillStyle = '#ffffff';
-      this._roundRect(ctx, 70, 70, 940, 940, 42);
-      ctx.fill();
+    // Tarjeta blanca central
+    ctx.fillStyle = '#ffffff';
+    this._roundRect(ctx, 70, 70, 940, 940, 42);
+    ctx.fill();
 
-      // Badge superior
-      ctx.fillStyle = '#dcfce7';
-      this._roundRect(ctx, 310, 105, 460, 56, 28);
-      ctx.fill();
-      ctx.fillStyle = '#166534';
-      ctx.font = 'bold 28px sans-serif';
-      ctx.textAlign = 'center';
-      ctx.fillText('🎟️ RASPADITO DIGITAL NATURA', 540, 143);
+    // Badge superior según tipo de publicación
+    const badgeText =
+      kind === 'milestone_80'
+        ? `🚨 ¡ÚLTIMOS ${free} BOLETOS!`
+        : kind === 'milestone_50'
+          ? '🔥 ¡MÁS DE LA MITAD VENDIDOS!'
+          : kind === 'winner'
+            ? '🏆 ¡TENEMOS GANADOR!'
+            : '🎟️ RASPADITO DIGITAL NATURA';
+    ctx.fillStyle = kind === 'milestone_80' ? '#fef2f2' : '#dcfce7';
+    this._roundRect(ctx, 250, 105, 580, 56, 28);
+    ctx.fill();
+    ctx.fillStyle = kind === 'milestone_80' ? '#b91c1c' : '#166534';
+    ctx.font = 'bold 28px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText(badgeText, 540, 143);
 
-      // Título
-      ctx.fillStyle = '#111827';
-      ctx.font = '800 44px sans-serif';
-      this._wrapText(ctx, r.title, 540, 220, 820, 52, 2);
+    // Título
+    ctx.fillStyle = '#111827';
+    ctx.font = '800 44px sans-serif';
+    this._wrapText(ctx, r.title, 540, 220, 820, 52, 2);
 
-      // Imagen del producto si existe (CORS-safe)
-      let imgBottomY = 310;
-      if (r.image_url) {
-        try {
-          const img = await this._loadImage(r.image_url);
-          const boxSize = 360;
-          const x = (1080 - boxSize) / 2;
-          const y = 300;
-          ctx.save();
-          this._roundRect(ctx, x, y, boxSize, boxSize, 28);
-          ctx.clip();
-          const scale = Math.max(boxSize / img.width, boxSize / img.height);
-          const dw = img.width * scale;
-          const dh = img.height * scale;
-          ctx.drawImage(img, x + (boxSize - dw) / 2, y + (boxSize - dh) / 2, dw, dh);
-          ctx.restore();
-          imgBottomY = 695;
-        } catch {
-          imgBottomY = 340;
-        }
+    // Imagen del producto si existe (CORS-safe)
+    let imgBottomY = 310;
+    if (r.image_url) {
+      try {
+        const img = await this._loadImage(r.image_url);
+        const boxSize = 360;
+        const x = (1080 - boxSize) / 2;
+        const y = 300;
+        ctx.save();
+        this._roundRect(ctx, x, y, boxSize, boxSize, 28);
+        ctx.clip();
+        const scale = Math.max(boxSize / img.width, boxSize / img.height);
+        const dw = img.width * scale;
+        const dh = img.height * scale;
+        ctx.drawImage(img, x + (boxSize - dw) / 2, y + (boxSize - dh) / 2, dw, dh);
+        ctx.restore();
+        imgBottomY = 695;
+      } catch {
+        imgBottomY = 340;
       }
+    }
 
-      // Premio y valor
-      ctx.fillStyle = '#1b5e20';
-      ctx.font = 'bold 34px sans-serif';
-      this._wrapText(ctx, `🎁 ${r.prize}`, 540, imgBottomY + 20, 820, 42, 2);
+    // Premio y valor
+    ctx.fillStyle = '#1b5e20';
+    ctx.font = 'bold 34px sans-serif';
+    this._wrapText(ctx, `🎁 ${r.prize}`, 540, imgBottomY + 20, 820, 42, 2);
 
-      ctx.fillStyle = '#6b7280';
-      ctx.font = '600 28px sans-serif';
-      ctx.fillText(`Valor en catálogo: $${r.prize_value} MXN`, 540, imgBottomY + 115);
+    ctx.fillStyle = '#6b7280';
+    ctx.font = '600 28px sans-serif';
+    ctx.fillText(`Valor en catálogo: $${r.prize_value} MXN`, 540, imgBottomY + 115);
 
-      // Caja precio + escasez
-      ctx.fillStyle = '#f0fdf4';
-      this._roundRect(ctx, 130, 825, 820, 120, 24);
-      ctx.fill();
-      ctx.strokeStyle = '#86efac';
-      ctx.lineWidth = 3;
-      ctx.stroke();
+    // Caja precio + escasez
+    ctx.fillStyle = '#f0fdf4';
+    this._roundRect(ctx, 130, 825, 820, 120, 24);
+    ctx.fill();
+    ctx.strokeStyle = '#86efac';
+    ctx.lineWidth = 3;
+    ctx.stroke();
 
-      ctx.fillStyle = '#14532d';
-      ctx.font = '800 40px sans-serif';
+    ctx.fillStyle = '#14532d';
+    ctx.font = '800 40px sans-serif';
+    if (kind === 'winner' && r.winner?.folio) {
+      const wName = r.winner.participant?.name || 'Participante';
+      ctx.fillText(`🎉 Folio ganador #${String(r.winner.folio).padStart(2, '0')}`, 540, 878);
+      ctx.fillStyle = '#166534';
+      ctx.font = 'bold 26px sans-serif';
+      ctx.fillText(`¡Felicidades ${wName}! 🍀✨`, 540, 922);
+    } else {
       ctx.fillText(`Boletos de $${r.price_min} a $${r.price_max} MXN`, 540, 878);
       ctx.fillStyle = '#166534';
       ctx.font = 'bold 26px sans-serif';
       ctx.fillText(`⏳ Quedan ${free} de ${r.ticket_count} lugares · Sorteo en vivo`, 540, 922);
+    }
 
-      // Pie
-      ctx.fillStyle = '#4b5563';
-      ctx.font = '600 22px sans-serif';
-      ctx.fillText('Pagues lo que te salga al raspar, todos tienen la misma probabilidad 🍀', 540, 982);
+    // Pie
+    ctx.fillStyle = '#4b5563';
+    ctx.font = '600 22px sans-serif';
+    ctx.fillText('Pagues lo que te salga al raspar, todos tienen la misma probabilidad 🍀', 540, 982);
 
+    return canvas.toDataURL('image/png');
+  }
+
+  async downloadPromoPng(): Promise<void> {
+    this.generatingPng.set(true);
+    try {
+      const dataUrl = await this._buildPromoPngDataUrl(this.fbKind);
       const link = document.createElement('a');
-      link.download = `promo-${r.slug}.png`;
-      link.href = canvas.toDataURL('image/png');
+      link.download = `promo-${this.raffle.slug}.png`;
+      link.href = dataUrl;
       link.click();
       this.toast.success('Imagen descargada', 'Lista para subir a Facebook o Estados de WhatsApp');
     } catch {
@@ -583,19 +607,31 @@ export class MarketingKitComponent implements OnInit, OnChanges {
       });
   }
 
-  runFacebookPublish(): void {
+  async runFacebookPublish(): Promise<void> {
     const already = this.status()?.fb_posts?.includes(this.fbKind);
     this.busy.set('fb');
+    let image_base64: string | undefined;
+    try {
+      image_base64 = await this._buildPromoPngDataUrl(this.fbKind);
+    } catch {
+      image_base64 = undefined;
+    }
     this.api
       .publishFacebook(this.raffle.id, {
         kind: this.fbKind,
         base_url: window.location.origin,
         force: Boolean(already),
+        image_base64,
       })
       .subscribe({
-        next: () => {
+        next: (res) => {
           this.busy.set('');
-          this.toast.success('Publicado en Facebook', 'El post ya está en tu Página de Facebook');
+          const detail = res.comment_id
+            ? 'Imagen promo + texto + primer comentario con enlace publicados automáticamente'
+            : res.comment_error
+              ? `Post publicado, pero falló el 1er comentario: ${res.comment_error}`
+              : 'El post con imagen promo ya está en tu Página de Facebook';
+          this.toast.success('Publicado en Facebook', detail);
           this.loadStatus();
         },
         error: (err) => {

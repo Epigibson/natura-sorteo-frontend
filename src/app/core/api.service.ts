@@ -213,9 +213,30 @@ export class ApiService {
 
   publishFacebook(
     raffleId: string,
-    body: { kind: 'launch' | 'milestone_50' | 'milestone_80' | 'winner'; base_url: string; force?: boolean },
-  ): Observable<{ ok: boolean; kind: string; post_id: string; message: string }> {
-    return this.http.post<{ ok: boolean; kind: string; post_id: string; message: string }>(
+    body: {
+      kind: 'launch' | 'milestone_50' | 'milestone_80' | 'winner';
+      base_url: string;
+      force?: boolean;
+      image_base64?: string;
+    },
+  ): Observable<{
+    ok: boolean;
+    kind: string;
+    post_id: string;
+    comment_id?: string;
+    comment_error?: string;
+    message: string;
+    first_comment?: string;
+  }> {
+    return this.http.post<{
+      ok: boolean;
+      kind: string;
+      post_id: string;
+      comment_id?: string;
+      comment_error?: string;
+      message: string;
+      first_comment?: string;
+    }>(
       `${API}/raffles/${raffleId}/marketing/facebook`,
       body,
     );
