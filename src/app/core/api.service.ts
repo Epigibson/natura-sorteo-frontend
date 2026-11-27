@@ -261,6 +261,36 @@ export class ApiService {
     );
   }
 
+  discoverInstagramAccount(): Observable<{ ig_user_id: string; username: string; name: string }> {
+    return this.http.get<{ ig_user_id: string; username: string; name: string }>(
+      `${API}/marketing/instagram-account`,
+    );
+  }
+
+  publishInstagram(
+    raffleId: string,
+    body: { kind: 'launch' | 'milestone_50' | 'milestone_80' | 'winner'; image_base64?: string },
+  ): Observable<{ ok: boolean; kind: string; media_id: string; caption: string }> {
+    return this.http.post<{ ok: boolean; kind: string; media_id: string; caption: string }>(
+      `${API}/raffles/${raffleId}/marketing/instagram`,
+      body,
+    );
+  }
+
+  publishTikTok(
+    raffleId: string,
+    body: {
+      kind: 'launch' | 'scarcity' | 'winner';
+      privacy_level?: 'SELF_ONLY' | 'PUBLIC_TO_EVERYONE' | 'MUTUAL_FOLLOW_FRIENDS';
+      image_base64?: string;
+    },
+  ): Observable<{ ok: boolean; kind: string; publish_id: string; privacy_level: string }> {
+    return this.http.post<{ ok: boolean; kind: string; publish_id: string; privacy_level: string }>(
+      `${API}/raffles/${raffleId}/marketing/tiktok`,
+      body,
+    );
+  }
+
   // ---------- Público ----------
   publicRaffle(slug: string): Observable<PublicRaffle> {
     return this.http.get<PublicRaffle>(`${API}/public/raffles/${slug}`);

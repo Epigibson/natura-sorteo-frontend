@@ -107,8 +107,11 @@ export interface MarketingSettings {
   public_base_url: string;
   fb_page_id: string;
   fb_token_configured: boolean;
+  ig_user_id: string;
+  tiktok_configured: boolean;
   evolution_configured: boolean;
   fb_page_access_token?: string | null;
+  tiktok_access_token?: string | null;
   wa_vip_group_jid: string;
   wa_vip_group_invite_url: string;
 }
@@ -123,8 +126,12 @@ export interface MarketingStatus {
   past_participants_count: number;
   unpaid_with_phone_count: number;
   fb_posts: string[];
+  ig_posts?: string[];
+  tiktok_posts?: string[];
   wa_vip_posts?: string[];
   fb_configured: boolean;
+  ig_configured?: boolean;
+  tiktok_configured?: boolean;
   evolution_configured: boolean;
   wa_vip_group_configured?: boolean;
   past_invite_job?: {

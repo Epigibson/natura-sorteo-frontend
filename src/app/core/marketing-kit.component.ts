@@ -57,7 +57,13 @@ type CopyTab = 'fb_page' | 'fb_group' | 'scarcity' | 'referral' | 'rescue';
                 WhatsApp: {{ status()?.evolution_configured ? 'Conectado' : 'Sin configurar' }}
               </span>
               <span class="mk-pill" [class.ok]="status()?.fb_configured">
-                Facebook API: {{ status()?.fb_configured ? 'Conectado' : 'Sin configurar' }}
+                Facebook: {{ status()?.fb_configured ? 'Conectado' : 'Sin configurar' }}
+              </span>
+              <span class="mk-pill" [class.ok]="status()?.ig_configured">
+                Instagram: {{ status()?.ig_configured ? 'Conectado' : 'Sin configurar' }}
+              </span>
+              <span class="mk-pill" [class.ok]="status()?.tiktok_configured">
+                TikTok API: {{ status()?.tiktok_configured ? 'Conectado' : 'Modo 9:16' }}
               </span>
             </div>
 
@@ -159,6 +165,63 @@ type CopyTab = 'fb_page' | 'fb_group' | 'scarcity' | 'referral' | 'rescue';
                   >
                     {{ busy() === 'fb' ? 'Publicando…' : 'Publicar' }}
                   </button>
+                </div>
+              </div>
+
+              <div class="mk-auto-item mk-fb-row">
+                <div>
+                  <strong>📸 Publicar en Instagram (1 clic)</strong>
+                  <small>
+                    Sube imagen promo 1080×1080 + caption con hashtags.
+                    {{ status()?.ig_configured ? ('Publicados: ' + ((status()?.ig_posts?.length || 0) > 0 ? status()!.ig_posts!.join(', ') : 'ninguno aún')) : 'Vincula tu Instagram en ⚙️ Configuración' }}
+                  </small>
+                </div>
+                <div class="mk-fb-controls">
+                  <select [(ngModel)]="igKind" class="mk-select">
+                    <option value="launch">Lanzamiento</option>
+                    <option value="milestone_50">Mitad (50%)</option>
+                    <option value="milestone_80">Últimos boletos (80%)</option>
+                    <option value="winner" [disabled]="raffle.status !== 'drawn'">Ganador</option>
+                  </select>
+                  <button
+                    class="mk-btn mk-btn-ig"
+                    (click)="runInstagramPublish()"
+                    [disabled]="busy() !== '' || !isAdmin || !status()?.ig_configured"
+                  >
+                    {{ busy() === 'ig' ? 'Publicando…' : 'Publicar IG' }}
+                  </button>
+                </div>
+              </div>
+
+              <div class="mk-auto-item mk-fb-row">
+                <div>
+                  <strong>🎵 TikTok / Reels (9:16 listo + API preparada)</strong>
+                  <small>
+                    Descarga imagen vertical 9:16 + copia hashtags en 1 clic, o publica vía API cuando tengas token.
+                  </small>
+                </div>
+                <div class="mk-fb-controls">
+                  <select [(ngModel)]="ttKind" class="mk-select">
+                    <option value="launch">Lanzamiento</option>
+                    <option value="scarcity">Últimos boletos</option>
+                    <option value="winner" [disabled]="raffle.status !== 'drawn'">Ganador</option>
+                  </select>
+                  <button
+                    class="mk-btn mk-btn-outline"
+                    (click)="downloadVerticalPromoAndCopy()"
+                    [disabled]="busy() !== ''"
+                  >
+                    {{ busy() === 'tt_dl' ? 'Generando…' : '📲 Promo 9:16' }}
+                  </button>
+                  @if (status()?.tiktok_configured) {
+                    <button
+                      class="mk-btn mk-btn-tt"
+                      (click)="runTikTokPublish()"
+                      [disabled]="busy() !== '' || !isAdmin"
+                    >
+                      {{ busy() === 'tt' ? 'Subiendo…' : 'Publicar API' }}
+                    </button>
+                  }
                 </div>
               </div>
             </div>
@@ -290,6 +353,8 @@ type CopyTab = 'fb_page' | 'fb_group' | 'scarcity' | 'referral' | 'rescue';
     .mk-btn-outline { background: #fff; color: #1b5e20; border: 1px solid #1b5e20; }
     .mk-btn-wa { background: #16a34a; color: #fff; }
     .mk-btn-fb { background: #1877f2; color: #fff; }
+    .mk-btn-ig { background: linear-gradient(135deg, #e1306c, #833ab4); color: #fff; }
+    .mk-btn-tt { background: #111827; color: #fff; }
   `],
 })
 export class MarketingKitComponent implements OnInit, OnChanges {
@@ -300,9 +365,11 @@ export class MarketingKitComponent implements OnInit, OnChanges {
   open = signal(false);
   tab = signal<CopyTab>('fb_page');
   status = signal<MarketingStatus | null>(null);
-  busy = signal<'' | 'unpaid' | 'past' | 'post_draw' | 'fb' | 'wa_group'>('');
+  busy = signal<'' | 'unpaid' | 'past' | 'post_draw' | 'fb' | 'wa_group' | 'ig' | 'tt' | 'tt_dl'>('');
   generatingPng = signal(false);
   fbKind: 'launch' | 'milestone_50' | 'milestone_80' | 'winner' = 'launch';
+  igKind: 'launch' | 'milestone_50' | 'milestone_80' | 'winner' = 'launch';
+  ttKind: 'launch' | 'scarcity' | 'winner' = 'launch';
   waGroupKind: 'launch' | 'scarcity' | 'winner' = 'launch';
 
   constructor(
@@ -661,6 +728,166 @@ export class MarketingKitComponent implements OnInit, OnChanges {
         error: (err) => {
           this.busy.set('');
           this.toast.error('Error al enviar al grupo', err?.error?.detail || 'Revisa Grupo VIP en Configuración');
+        },
+      });
+  }
+
+  private async _buildVerticalPromoPngDataUrl(
+    kind: 'launch' | 'scarcity' | 'winner' = 'launch',
+  ): Promise<string> {
+    const r = this.raffle;
+    const free = this.stats?.free ?? r.ticket_count;
+    const canvas = document.createElement('canvas');
+    canvas.width = 1080;
+    canvas.height = 1920;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) throw new Error('Canvas no disponible');
+
+    const grad = ctx.createLinearGradient(0, 0, 1080, 1920);
+    grad.addColorStop(0, '#072a0e');
+    grad.addColorStop(0.5, '#1b5e20');
+    grad.addColorStop(1, '#2e7d32');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, 1080, 1920);
+
+    ctx.fillStyle = '#ffffff';
+    this._roundRect(ctx, 70, 180, 940, 1540, 48);
+    ctx.fill();
+
+    const badge =
+      kind === 'scarcity'
+        ? `🚨 ¡ÚLTIMOS ${free} BOLETOS!`
+        : kind === 'winner'
+          ? '🏆 ¡TENEMOS GANADOR!'
+          : '🎟️ RASPADITO DIGITAL NATURA';
+    ctx.fillStyle = kind === 'scarcity' ? '#fef2f2' : '#dcfce7';
+    this._roundRect(ctx, 210, 240, 660, 74, 37);
+    ctx.fill();
+    ctx.fillStyle = kind === 'scarcity' ? '#b91c1c' : '#166534';
+    ctx.font = 'bold 34px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText(badge, 540, 289);
+
+    ctx.fillStyle = '#111827';
+    ctx.font = '800 54px sans-serif';
+    this._wrapText(ctx, r.title, 540, 390, 820, 64, 2);
+
+    let imgBottomY = 560;
+    if (r.image_url) {
+      try {
+        const img = await this._loadImage(r.image_url);
+        const boxSize = 560;
+        const x = (1080 - boxSize) / 2;
+        const y = 510;
+        ctx.save();
+        this._roundRect(ctx, x, y, boxSize, boxSize, 36);
+        ctx.clip();
+        const scale = Math.max(boxSize / img.width, boxSize / img.height);
+        const dw = img.width * scale;
+        const dh = img.height * scale;
+        ctx.drawImage(img, x + (boxSize - dw) / 2, y + (boxSize - dh) / 2, dw, dh);
+        ctx.restore();
+        imgBottomY = 1130;
+      } catch {
+        imgBottomY = 600;
+      }
+    }
+
+    ctx.fillStyle = '#1b5e20';
+    ctx.font = 'bold 44px sans-serif';
+    this._wrapText(ctx, `🎁 ${r.prize}`, 540, imgBottomY + 20, 820, 54, 2);
+
+    ctx.fillStyle = '#6b7280';
+    ctx.font = '600 34px sans-serif';
+    ctx.fillText(`Valor en catálogo: $${r.prize_value} MXN 🔥`, 540, imgBottomY + 150);
+
+    ctx.fillStyle = '#f0fdf4';
+    this._roundRect(ctx, 130, 1360, 820, 180, 30);
+    ctx.fill();
+    ctx.strokeStyle = '#86efac';
+    ctx.lineWidth = 4;
+    ctx.stroke();
+
+    ctx.fillStyle = '#14532d';
+    ctx.font = '800 48px sans-serif';
+    ctx.fillText(`Boletos de $${r.price_min} a $${r.price_max} MXN`, 540, 1435);
+    ctx.fillStyle = '#166534';
+    ctx.font = 'bold 32px sans-serif';
+    ctx.fillText(`⏳ Quedan ${free} de ${r.ticket_count} lugares · En vivo`, 540, 1500);
+
+    ctx.fillStyle = '#111827';
+    ctx.font = 'bold 30px sans-serif';
+    ctx.fillText('👇 Entra al LINK EN LA BIO para raspar tu folio', 540, 1630);
+
+    return canvas.toDataURL('image/png');
+  }
+
+  async runInstagramPublish(): Promise<void> {
+    this.busy.set('ig');
+    let image_base64: string | undefined;
+    try {
+      image_base64 = await this._buildPromoPngDataUrl(this.igKind);
+    } catch {
+      image_base64 = undefined;
+    }
+    this.api.publishInstagram(this.raffle.id, { kind: this.igKind, image_base64 }).subscribe({
+      next: () => {
+        this.busy.set('');
+        this.toast.success('Publicado en Instagram', 'Imagen promo + caption con hashtags ya están en tu Feed');
+        this.loadStatus();
+      },
+      error: (err) => {
+        this.busy.set('');
+        this.toast.error('Error al publicar en Instagram', err?.error?.detail || 'Revisa IG User ID y permisos del token');
+      },
+    });
+  }
+
+  async downloadVerticalPromoAndCopy(): Promise<void> {
+    this.busy.set('tt_dl');
+    try {
+      const dataUrl = await this._buildVerticalPromoPngDataUrl(this.ttKind);
+      const link = document.createElement('a');
+      link.download = `tiktok-9x16-${this.raffle.slug}.png`;
+      link.href = dataUrl;
+      link.click();
+      const r = this.raffle;
+      const copy =
+        `🎁 ¡Llévate este ${r.prize} desde $${r.price_min} pesitos! ✨ ` +
+        `Valor en catálogo $${r.prize_value} MXN 🔥 Solo ${r.ticket_count} boletos en raspadito digital. ` +
+        `👇 Link en la bio para escoger tu folio 🍀 #RifasNatura #NaturaMexico #RaspaditoDigital #Queretaro`;
+      await navigator.clipboard.writeText(copy).catch(() => {});
+      this.toast.success('Promo 9:16 lista para TikTok/Reels', 'Imagen descargada y texto con hashtags copiado');
+    } catch {
+      this.toast.error('No se pudo generar la imagen vertical');
+    } finally {
+      this.busy.set('');
+    }
+  }
+
+  async runTikTokPublish(): Promise<void> {
+    this.busy.set('tt');
+    let image_base64: string | undefined;
+    try {
+      image_base64 = await this._buildVerticalPromoPngDataUrl(this.ttKind);
+    } catch {
+      image_base64 = undefined;
+    }
+    this.api
+      .publishTikTok(this.raffle.id, {
+        kind: this.ttKind,
+        privacy_level: 'SELF_ONLY',
+        image_base64,
+      })
+      .subscribe({
+        next: () => {
+          this.busy.set('');
+          this.toast.success('Enviado a TikTok', 'Publicado en tu cuenta vía TikTok Content Posting API');
+          this.loadStatus();
+        },
+        error: (err) => {
+          this.busy.set('');
+          this.toast.error('Error al publicar en TikTok', err?.error?.detail || 'Revisa tu TikTok Access Token');
         },
       });
   }

@@ -139,6 +139,49 @@ import { ToastService } from '../../core/toast.service';
           </div>
 
           <div class="field">
+            <label for="igUserId">Instagram Business User ID (usa el mismo token de Meta)</label>
+            <div class="wa-group-row">
+              <input
+                id="igUserId"
+                type="text"
+                class="txt-input"
+                [(ngModel)]="mkt.ig_user_id"
+                placeholder="Ej. 17841401234567890"
+              />
+              <button
+                type="button"
+                class="btn-load-groups"
+                (click)="detectInstagram()"
+                [disabled]="detectingIg()"
+              >
+                {{ detectingIg() ? 'Buscando…' : '🔍 Detectar Instagram' }}
+              </button>
+            </div>
+            <p class="hint">
+              Vincula tu Instagram Profesional a tu Página de Facebook y dale a <strong>Detectar Instagram</strong>.
+            </p>
+          </div>
+
+          <div class="field">
+            <label for="ttToken">
+              TikTok Access Token (Content Posting API · opcional)
+              @if (tiktokConfigured()) {
+                <span class="ok">✓ Configurado</span>
+              }
+            </label>
+            <input
+              id="ttToken"
+              type="password"
+              class="txt-input"
+              [(ngModel)]="tiktokTokenInput"
+              [placeholder]="tiktokConfigured() ? '•••••••• (dejar vacío para conservar)' : 'Pega aquí tu TikTok OAuth Access Token'"
+            />
+            <p class="hint">
+              Mientras TikTok aprueba tu app, puedes usar el botón <strong>🎵 Promo 9:16 TikTok/Reels</strong> en cada sorteo sin token.
+            </p>
+          </div>
+
+          <div class="field">
             <label for="waGroup">Grupo VIP de WhatsApp (recomendado · 0% riesgo de ban)</label>
             <div class="wa-group-row">
               @if (waGroups().length > 0) {
@@ -328,6 +371,9 @@ export class SettingsComponent implements OnInit {
   savedMkt = signal(false);
   fbTokenConfigured = signal(false);
   fbTokenInput = '';
+  tiktokConfigured = signal(false);
+  tiktokTokenInput = '';
+  detectingIg = signal(false);
   loadingGroups = signal(false);
   waGroups = signal<{ id: string; subject: string; size: number }[]>([]);
   mkt = {
@@ -337,6 +383,7 @@ export class SettingsComponent implements OnInit {
     auto_fb_milestones: true,
     public_base_url: '',
     fb_page_id: '',
+    ig_user_id: '',
     wa_vip_group_jid: '',
     wa_vip_group_invite_url: '',
   };
@@ -388,12 +435,29 @@ export class SettingsComponent implements OnInit {
           auto_fb_milestones: m.auto_fb_milestones,
           public_base_url: m.public_base_url || window.location.origin,
           fb_page_id: m.fb_page_id || '',
+          ig_user_id: m.ig_user_id || '',
           wa_vip_group_jid: m.wa_vip_group_jid || '',
           wa_vip_group_invite_url: m.wa_vip_group_invite_url || '',
         };
         this.fbTokenConfigured.set(m.fb_token_configured);
+        this.tiktokConfigured.set(m.tiktok_configured);
       },
       error: () => {},
+    });
+  }
+
+  detectInstagram(): void {
+    this.detectingIg.set(true);
+    this.api.discoverInstagramAccount().subscribe({
+      next: (ig) => {
+        this.mkt.ig_user_id = ig.ig_user_id;
+        this.detectingIg.set(false);
+        this.toast.success('Instagram detectado', `@${ig.username || ig.ig_user_id} — guarda para confirmar`);
+      },
+      error: (err) => {
+        this.detectingIg.set(false);
+        this.toast.error('No se detectó Instagram', err?.error?.detail || 'Vincula Instagram a tu Página de Facebook');
+      },
     });
   }
 
@@ -462,10 +526,15 @@ export class SettingsComponent implements OnInit {
     if (this.fbTokenInput.trim()) {
       payload['fb_page_access_token'] = this.fbTokenInput.trim();
     }
+    if (this.tiktokTokenInput.trim()) {
+      payload['tiktok_access_token'] = this.tiktokTokenInput.trim();
+    }
     this.api.updateMarketingSettings(payload).subscribe({
       next: (m) => {
         this.fbTokenConfigured.set(m.fb_token_configured);
+        this.tiktokConfigured.set(m.tiktok_configured);
         this.fbTokenInput = '';
+        this.tiktokTokenInput = '';
         this.savingMkt.set(false);
         this.savedMkt.set(true);
         this.toast.success('Automatización guardada');
