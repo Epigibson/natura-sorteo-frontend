@@ -109,14 +109,24 @@ export interface MarketingSettings {
   fb_token_configured: boolean;
   evolution_configured: boolean;
   fb_page_access_token?: string | null;
+  wa_vip_group_jid: string;
+  wa_vip_group_invite_url: string;
+}
+
+export interface WhatsAppGroup {
+  id: string;
+  subject: string;
+  size: number;
 }
 
 export interface MarketingStatus {
   past_participants_count: number;
   unpaid_with_phone_count: number;
   fb_posts: string[];
+  wa_vip_posts?: string[];
   fb_configured: boolean;
   evolution_configured: boolean;
+  wa_vip_group_configured?: boolean;
   past_invite_job?: {
     status: string;
     total: number;

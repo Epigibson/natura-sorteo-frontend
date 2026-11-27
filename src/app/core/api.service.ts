@@ -6,6 +6,7 @@ import {
   AppSettings,
   MarketingSettings,
   MarketingStatus,
+  WhatsAppGroup,
   PublicRaffle,
   Raffle,
   RaffleStats,
@@ -238,6 +239,24 @@ export class ApiService {
       first_comment?: string;
     }>(
       `${API}/raffles/${raffleId}/marketing/facebook`,
+      body,
+    );
+  }
+
+  listWhatsAppGroups(): Observable<WhatsAppGroup[]> {
+    return this.http.get<WhatsAppGroup[]>(`${API}/marketing/whatsapp-groups`);
+  }
+
+  publishWhatsAppGroup(
+    raffleId: string,
+    body: {
+      kind: 'launch' | 'scarcity' | 'winner';
+      base_url: string;
+      image_base64?: string;
+    },
+  ): Observable<{ ok: boolean; kind: string; group_jid: string; message: string }> {
+    return this.http.post<{ ok: boolean; kind: string; group_jid: string; message: string }>(
+      `${API}/raffles/${raffleId}/marketing/whatsapp-group`,
       body,
     );
   }

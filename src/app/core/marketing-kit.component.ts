@@ -76,24 +76,48 @@ type CopyTab = 'fb_page' | 'fb_group' | 'scarcity' | 'referral' | 'rescue';
                 </button>
               </div>
 
+              <div class="mk-auto-item mk-fb-row">
+                <div>
+                  <strong>📢 Anunciar en Grupo VIP de WhatsApp (Recomendado · 0% ban)</strong>
+                  <small>
+                    1 solo mensaje con imagen promo al Grupo VIP.
+                    {{ status()?.wa_vip_group_configured ? ('Enviados: ' + ((status()?.wa_vip_posts?.length || 0) > 0 ? status()!.wa_vip_posts!.join(', ') : 'ninguno aún')) : 'Configura tu Grupo VIP en ⚙️ Configuración' }}
+                  </small>
+                </div>
+                <div class="mk-fb-controls">
+                  <select [(ngModel)]="waGroupKind" class="mk-select">
+                    <option value="launch">Lanzamiento</option>
+                    <option value="scarcity">Quedan pocos boletos</option>
+                    <option value="winner" [disabled]="raffle.status !== 'drawn'">Ganador</option>
+                  </select>
+                  <button
+                    class="mk-btn mk-btn-wa"
+                    (click)="runWhatsAppGroupPublish()"
+                    [disabled]="busy() !== '' || !isAdmin || !status()?.wa_vip_group_configured"
+                  >
+                    {{ busy() === 'wa_group' ? 'Enviando…' : 'Enviar al Grupo' }}
+                  </button>
+                </div>
+              </div>
+
               <div class="mk-auto-item">
                 <div>
-                  <strong>🎟️ Invitar ex-participantes</strong>
+                  <strong>🎟️ Invitar ex-participantes (1 a 1 · máx. 15/día)</strong>
                   @if (status()?.past_invite_job?.status === 'running') {
                     <small>
-                      ⏳ Enviando automático en segundo plano:
-                      {{ status()!.past_invite_job!.sent }} enviado(s), faltan {{ status()!.past_invite_job!.remaining }} (pausas de 3 min)
+                      ⏳ Enviando en modo anti-ban:
+                      {{ status()!.past_invite_job!.sent }} enviado(s), faltan {{ status()!.past_invite_job!.remaining }} (tandas de 5, pausas de 15 min)
                     </small>
                   } @else {
-                    <small>{{ status()?.past_participants_count ?? 0 }} persona(s) pendientes de sorteos pasados</small>
+                    <small>{{ status()?.past_participants_count ?? 0 }} pendiente(s) · Prefiere el Grupo VIP para evitar bloqueos</small>
                   }
                 </div>
                 <button
-                  class="mk-btn mk-btn-wa"
+                  class="mk-btn mk-btn-outline"
                   (click)="runInvitePast()"
                   [disabled]="busy() !== '' || !isAdmin || raffle.status === 'drawn' || status()?.past_invite_job?.status === 'running' || (status()?.past_participants_count ?? 0) === 0"
                 >
-                  {{ status()?.past_invite_job?.status === 'running' ? 'En curso…' : (busy() === 'past' ? 'Iniciando…' : 'Invitar todos') }}
+                  {{ status()?.past_invite_job?.status === 'running' ? 'En curso…' : (busy() === 'past' ? 'Iniciando…' : 'Invitar (máx 15)') }}
                 </button>
               </div>
 
@@ -276,9 +300,10 @@ export class MarketingKitComponent implements OnInit, OnChanges {
   open = signal(false);
   tab = signal<CopyTab>('fb_page');
   status = signal<MarketingStatus | null>(null);
-  busy = signal<'' | 'unpaid' | 'past' | 'post_draw' | 'fb'>('');
+  busy = signal<'' | 'unpaid' | 'past' | 'post_draw' | 'fb' | 'wa_group'>('');
   generatingPng = signal(false);
   fbKind: 'launch' | 'milestone_50' | 'milestone_80' | 'winner' = 'launch';
+  waGroupKind: 'launch' | 'scarcity' | 'winner' = 'launch';
 
   constructor(
     private api: ApiService,
@@ -603,6 +628,39 @@ export class MarketingKitComponent implements OnInit, OnChanges {
         error: (err) => {
           this.busy.set('');
           this.toast.error('No se pudo enviar', err?.error?.detail || 'Error de conexión');
+        },
+      });
+  }
+
+  async runWhatsAppGroupPublish(): Promise<void> {
+    this.busy.set('wa_group');
+    const cardKind =
+      this.waGroupKind === 'scarcity'
+        ? 'milestone_80'
+        : this.waGroupKind === 'winner'
+          ? 'winner'
+          : 'launch';
+    let image_base64: string | undefined;
+    try {
+      image_base64 = await this._buildPromoPngDataUrl(cardKind);
+    } catch {
+      image_base64 = undefined;
+    }
+    this.api
+      .publishWhatsAppGroup(this.raffle.id, {
+        kind: this.waGroupKind,
+        base_url: window.location.origin,
+        image_base64,
+      })
+      .subscribe({
+        next: () => {
+          this.busy.set('');
+          this.toast.success('Enviado al Grupo VIP', 'Imagen promo + mensaje publicados en 1 solo envío seguro');
+          this.loadStatus();
+        },
+        error: (err) => {
+          this.busy.set('');
+          this.toast.error('Error al enviar al grupo', err?.error?.detail || 'Revisa Grupo VIP en Configuración');
         },
       });
   }

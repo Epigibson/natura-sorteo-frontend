@@ -138,6 +138,51 @@ import { ToastService } from '../../core/toast.service';
             />
           </div>
 
+          <div class="field">
+            <label for="waGroup">Grupo VIP de WhatsApp (recomendado · 0% riesgo de ban)</label>
+            <div class="wa-group-row">
+              @if (waGroups().length > 0) {
+                <select id="waGroup" class="txt-input" [(ngModel)]="mkt.wa_vip_group_jid">
+                  <option value="">— Selecciona tu Grupo VIP —</option>
+                  @for (g of waGroups(); track g.id) {
+                    <option [value]="g.id">{{ g.subject }} ({{ g.size }} miembros)</option>
+                  }
+                </select>
+              } @else {
+                <input
+                  id="waGroup"
+                  type="text"
+                  class="txt-input"
+                  [(ngModel)]="mkt.wa_vip_group_jid"
+                  placeholder="Ej. 120363012345678901@g.us"
+                />
+              }
+              <button
+                type="button"
+                class="btn-load-groups"
+                (click)="loadWaGroups()"
+                [disabled]="loadingGroups()"
+              >
+                {{ loadingGroups() ? 'Cargando…' : '🔄 Cargar mis grupos' }}
+              </button>
+            </div>
+            <p class="hint">
+              Crea el grupo en tu celular (solo administradores envían mensajes) y selecciónalo aquí.
+              <strong>No agregues contactos sin permiso</strong>: usa el enlace de invitación de abajo.
+            </p>
+          </div>
+
+          <div class="field">
+            <label for="waInvite">Enlace de invitación del Grupo VIP (se incluye en confirmaciones de pago y Facebook)</label>
+            <input
+              id="waInvite"
+              type="url"
+              class="txt-input"
+              [(ngModel)]="mkt.wa_vip_group_invite_url"
+              placeholder="https://chat.whatsapp.com/..."
+            />
+          </div>
+
           <div class="actions">
             <button class="save" (click)="saveMarketing()" [disabled]="savingMkt()">
               {{ savingMkt() ? 'Guardando…' : 'Guardar automatización' }}
@@ -236,7 +281,21 @@ import { ToastService } from '../../core/toast.service';
       border-radius: 10px;
       font-size: 14px;
       box-sizing: border-box;
+      background: #fff;
     }
+    .wa-group-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+    .btn-load-groups {
+      padding: 10px 14px;
+      border-radius: 10px;
+      border: 1px solid #1b5e20;
+      background: #f0fdf4;
+      color: #166534;
+      font-weight: 700;
+      font-size: 13px;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .btn-load-groups:disabled { opacity: 0.5; cursor: not-allowed; }
     .save {
       padding: 11px 24px;
       border: none;
@@ -269,6 +328,8 @@ export class SettingsComponent implements OnInit {
   savedMkt = signal(false);
   fbTokenConfigured = signal(false);
   fbTokenInput = '';
+  loadingGroups = signal(false);
+  waGroups = signal<{ id: string; subject: string; size: number }[]>([]);
   mkt = {
     auto_wa_on_pay: true,
     auto_wa_on_draw: true,
@@ -276,6 +337,8 @@ export class SettingsComponent implements OnInit {
     auto_fb_milestones: true,
     public_base_url: '',
     fb_page_id: '',
+    wa_vip_group_jid: '',
+    wa_vip_group_invite_url: '',
   };
 
   dirty = computed(
@@ -325,10 +388,31 @@ export class SettingsComponent implements OnInit {
           auto_fb_milestones: m.auto_fb_milestones,
           public_base_url: m.public_base_url || window.location.origin,
           fb_page_id: m.fb_page_id || '',
+          wa_vip_group_jid: m.wa_vip_group_jid || '',
+          wa_vip_group_invite_url: m.wa_vip_group_invite_url || '',
         };
         this.fbTokenConfigured.set(m.fb_token_configured);
       },
       error: () => {},
+    });
+  }
+
+  loadWaGroups(): void {
+    this.loadingGroups.set(true);
+    this.api.listWhatsAppGroups().subscribe({
+      next: (groups) => {
+        this.waGroups.set(groups);
+        this.loadingGroups.set(false);
+        if (groups.length === 0) {
+          this.toast.error('Sin grupos', 'Crea primero tu Grupo VIP en WhatsApp');
+        } else {
+          this.toast.success('Grupos cargados', `${groups.length} grupo(s) encontrados`);
+        }
+      },
+      error: (err) => {
+        this.loadingGroups.set(false);
+        this.toast.error('No se pudieron cargar grupos', err?.error?.detail || 'Revisa Evolution API');
+      },
     });
   }
 
