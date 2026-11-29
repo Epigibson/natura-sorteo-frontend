@@ -20,6 +20,16 @@ import { Raffle, RaffleStats, Ticket } from '../../core/models';
       <div class="page">
         <a routerLink="/dashboard" class="back">← Sorteos</a>
 
+        @if (streamMode()) {
+          <div class="stream-banner" role="status" aria-live="polite">
+            <div class="sb-left">
+              <span class="sb-dot" aria-hidden="true"></span>
+              <span><strong>Modo transmisión activo</strong> — Teléfonos, códigos, montos y totales financieros están ocultos.</span>
+            </div>
+            <button class="btn-sm btn-stream-exit" (click)="toggleStreamMode()">👁 Mostrar datos</button>
+          </div>
+        }
+
         <header class="head">
           <div>
             <span class="badge" [class]="'badge-' + r.status">{{ statusLabel(r.status) }}</span>
@@ -34,27 +44,36 @@ import { Raffle, RaffleStats, Ticket } from '../../core/models';
                 <a class="btn-sm btn-open" [href]="boardUrl()" target="_blank">👁 Ver tablero</a>
                 <button class="btn-sm btn-copy" (click)="copyLandingLink()">📋 Landing</button>
                 <a class="btn-sm btn-open" [href]="landingUrl()" target="_blank">👁 Ver landing</a>
-                @if (isAdmin()) {
+                @if (isAdmin() && !streamMode()) {
                   <button class="btn-sm btn-copy" (click)="editRaffle()">✏️ Editar</button>
                 }
-                @if (isAdmin()) {
+                @if (isAdmin() && !streamMode()) {
                   <button class="btn-sm btn-open" (click)="exportBackup()">💾 Backup</button>
                 }
                 <button class="btn-sm btn-open" (click)="showQR()">📱 QR</button>
-                @if (isAdmin()) {
+                @if (isAdmin() && !streamMode()) {
                   <button class="btn-sm btn-danger" (click)="deleteRaffle()">🗑️ Eliminar</button>
                 }
               </div>
             </div>
           </div>
           <div class="head-actions">
-            @if (isAdmin() && r.status === 'open') {
+            <button
+              class="btn-stream"
+              [class.active]="streamMode()"
+              (click)="toggleStreamMode()"
+              [attr.aria-pressed]="streamMode()"
+              title="Oculta teléfonos, códigos de acceso, montos y totales para transmitir en vivo"
+            >
+              {{ streamMode() ? '🙈 Ocultando datos' : '📺 Modo transmisión' }}
+            </button>
+            @if (isAdmin() && !streamMode() && r.status === 'open') {
               <button class="btn-ghost" (click)="closeRaffle()">Cerrar venta</button>
             }
-            @if (isAdmin() && r.status === 'closed') {
+            @if (isAdmin() && !streamMode() && r.status === 'closed') {
               <button class="btn-ghost" (click)="reopenRaffle()">Reabrir venta</button>
             }
-            @if (isAdmin() && canRemind()) {
+            @if (isAdmin() && !streamMode() && canRemind()) {
               <button class="btn-ghost" (click)="remindAll()" [disabled]="reminding()">
                 {{ reminding() ? 'Enviando…' : '📲 Recordatorio' }}
               </button>
@@ -75,7 +94,9 @@ import { Raffle, RaffleStats, Ticket } from '../../core/models';
               <div class="w-name">
                 Folio {{ winner.folio }} — {{ winner.participant?.name || 'Ganador' }}
               </div>
-              <div class="w-amount">Boleto de \${{ winner.amount }}</div>
+              @if (!streamMode()) {
+                <div class="w-amount">Boleto de \${{ winner.amount }}</div>
+              }
             </div>
           </div>
         }
@@ -95,11 +116,15 @@ import { Raffle, RaffleStats, Ticket } from '../../core/models';
               <div class="t">Libres</div>
             </div>
             <div class="stat">
-              <div class="n">\${{ s.revenue_confirmed }}</div>
+              <div class="n" [class.masked]="streamMode()">
+                {{ streamMode() ? '$••••' : '$' + s.revenue_confirmed }}
+              </div>
               <div class="t">Cobrado</div>
             </div>
             <div class="stat">
-              <div class="n">\${{ s.revenue_expected }}</div>
+              <div class="n" [class.masked]="streamMode()">
+                {{ streamMode() ? '$••••' : '$' + s.revenue_expected }}
+              </div>
               <div class="t">Esperado</div>
             </div>
             <div class="stat">
@@ -109,7 +134,9 @@ import { Raffle, RaffleStats, Ticket } from '../../core/models';
           </div>
         }
 
-        <app-marketing-kit [raffle]="r" [stats]="stats()" [isAdmin]="isAdmin()" />
+        @if (!streamMode()) {
+          <app-marketing-kit [raffle]="r" [stats]="stats()" [isAdmin]="isAdmin()" />
+        }
 
         <div class="toolbar">
           <h2>Boletos ({{ tickets().length }})</h2>
@@ -135,9 +162,11 @@ import { Raffle, RaffleStats, Ticket } from '../../core/models';
             >
               Pagados
             </button>
-            <button class="btn-export" (click)="exportExcel()" [disabled]="exporting()">
-              {{ exporting() ? 'Generando…' : '⬇ Exportar Excel' }}
-            </button>
+            @if (!streamMode()) {
+              <button class="btn-export" (click)="exportExcel()" [disabled]="exporting()">
+                {{ exporting() ? 'Generando…' : '⬇ Exportar Excel' }}
+              </button>
+            }
           </div>
         </div>
 
@@ -146,17 +175,21 @@ import { Raffle, RaffleStats, Ticket } from '../../core/models';
             <div class="ticket" [class]="'st-' + t.status">
               <div class="t-folio">
                 <div class="f-num">{{ t.folio | number: '2.0-0' }}</div>
-                <div class="f-amt">\${{ t.amount }}</div>
+                <div class="f-amt" [class.masked]="streamMode()">
+                  {{ streamMode() ? '$••' : '$' + t.amount }}
+                </div>
               </div>
               <div class="t-body">
                 <div class="t-name">
                   {{ t.participant?.name || '— sin asignar —' }}
                 </div>
                 <div class="t-meta">
-                  <span class="code-big" (click)="copyCode(t)" title="Clic para copiar">
-                    🔑 {{ t.access_code }} 📋
-                  </span>
-                  @if (t.participant?.phone) {
+                  @if (!streamMode()) {
+                    <span class="code-big" (click)="copyCode(t)" title="Clic para copiar">
+                      🔑 {{ t.access_code }} 📋
+                    </span>
+                  }
+                  @if (!streamMode() && t.participant?.phone) {
                     <span class="tel">{{ t.participant?.phone }}</span>
                   }
                   <span class="st-label">{{ statusLabel(t.status) }}</span>
@@ -166,35 +199,39 @@ import { Raffle, RaffleStats, Ticket } from '../../core/models';
                 </div>
               </div>
               <div class="t-actions">
-                @if (t.status === 'free') {
-                  <button class="btn-sm" (click)="openAssign(t)">Entregar</button>
-                }
-                @if (t.status === 'delivered' || t.status === 'registered' || t.status === 'scratched') {
-                  <button class="btn-sm btn-pay" (click)="pay(t)" [disabled]="busyFolios().has(t.folio)">Cobrar</button>
-                  <button class="btn-sm btn-wa" (click)="sendReminder(t)" title="Recordar pago">
-                    ⏰
-                  </button>
-                  <button class="btn-sm btn-wa" (click)="sendWhatsApp(t)" title="Enviar por WhatsApp">
-                    📲
-                  </button>
-                  <button class="btn-sm btn-danger" (click)="release(t)" [disabled]="busyFolios().has(t.folio)">Liberar</button>
+                @if (!streamMode()) {
+                  @if (t.status === 'free') {
+                    <button class="btn-sm" (click)="openAssign(t)">Entregar</button>
+                  }
+                  @if (t.status === 'delivered' || t.status === 'registered' || t.status === 'scratched') {
+                    <button class="btn-sm btn-pay" (click)="pay(t)" [disabled]="busyFolios().has(t.folio)">Cobrar</button>
+                    <button class="btn-sm btn-wa" (click)="sendReminder(t)" title="Recordar pago">
+                      ⏰
+                    </button>
+                    <button class="btn-sm btn-wa" (click)="sendWhatsApp(t)" title="Enviar por WhatsApp">
+                      📲
+                    </button>
+                    <button class="btn-sm btn-danger" (click)="release(t)" [disabled]="busyFolios().has(t.folio)">Liberar</button>
+                  }
                 }
                 @if (t.status === 'paid') {
                   <span class="ok">✅</span>
-                  @if (auth.user()?.role === 'admin' && raffle()?.status !== 'drawn') {
+                  @if (!streamMode() && auth.user()?.role === 'admin' && raffle()?.status !== 'drawn') {
                     <button class="btn-sm btn-danger" (click)="unpay(t)" [disabled]="busyFolios().has(t.folio)" title="Deshacer pago marcado por error">
                       Deshacer pago
                     </button>
                   }
                 }
-                @if (t.status === 'free' || t.status === 'paid') {
-                  <button class="btn-sm btn-wa" (click)="sendWhatsApp(t)" title="Enviar por WhatsApp">
-                    📲
+                @if (!streamMode()) {
+                  @if (t.status === 'free' || t.status === 'paid') {
+                    <button class="btn-sm btn-wa" (click)="sendWhatsApp(t)" title="Enviar por WhatsApp">
+                      📲
+                    </button>
+                  }
+                  <button class="btn-sm btn-copy" (click)="copyLink(t)" title="Copiar enlace">
+                    🔗
                   </button>
                 }
-                <button class="btn-sm btn-copy" (click)="copyLink(t)" title="Copiar enlace">
-                  🔗
-                </button>
               </div>
             </div>
           }
@@ -465,6 +502,67 @@ import { Raffle, RaffleStats, Ticket } from '../../core/models';
         display: flex;
         gap: 10px;
         align-items: flex-start;
+        flex-wrap: wrap;
+      }
+      .btn-stream {
+        padding: 12px 16px;
+        background: #fff;
+        border: 2px solid #cbd5e1;
+        border-radius: 12px;
+        color: #334155;
+        font-weight: 700;
+        cursor: pointer;
+        font-size: 14px;
+        transition: background 0.15s, border-color 0.15s, color 0.15s;
+      }
+      .btn-stream:hover {
+        background: #f8fafc;
+        border-color: #94a3b8;
+      }
+      .btn-stream.active {
+        background: #fef2f2;
+        border-color: #ef4444;
+        color: #b91c1c;
+      }
+      .stream-banner {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        flex-wrap: wrap;
+        margin-top: 12px;
+        padding: 12px 16px;
+        border-radius: 14px;
+        background: #fef2f2;
+        border: 1.5px solid #fecaca;
+        color: #991b1b;
+        font-size: 13px;
+      }
+      .sb-left {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+      }
+      .sb-dot {
+        width: 10px;
+        height: 10px;
+        border-radius: 50%;
+        background: #dc2626;
+        flex-shrink: 0;
+        box-shadow: 0 0 0 4px rgba(220, 38, 38, 0.2);
+      }
+      .btn-stream-exit {
+        border-color: #fca5a5;
+        color: #991b1b;
+        background: #fff;
+      }
+      .btn-stream-exit:hover {
+        background: #fee2e2;
+      }
+      .masked {
+        color: #9ca3af !important;
+        letter-spacing: 2px;
+        user-select: none;
       }
       .btn-primary {
         padding: 12px 18px;
@@ -956,6 +1054,34 @@ export class RaffleDetailComponent implements OnInit {
   drawOpen = signal(false);
   drawResult = signal<DrawWinner | null>(null);
   reminding = signal(false);
+  private readonly streamModeKey = 'sorteo_natura_stream_mode';
+  streamMode = signal<boolean>(this.readStreamMode());
+
+  private readStreamMode(): boolean {
+    try {
+      return localStorage.getItem(this.streamModeKey) === '1';
+    } catch {
+      return false;
+    }
+  }
+
+  toggleStreamMode() {
+    const next = !this.streamMode();
+    this.streamMode.set(next);
+    try {
+      if (next) localStorage.setItem(this.streamModeKey, '1');
+      else localStorage.removeItem(this.streamModeKey);
+    } catch {
+      /* noop */
+    }
+    if (next) {
+      this.editOpen.set(false);
+      this.selected.set(null);
+      this.toast.info('Modo transmisión activo', 'Teléfonos, códigos, montos y totales ocultos');
+    } else {
+      this.toast.info('Datos visibles', 'Modo transmisión desactivado');
+    }
+  }
   readonly paidNames = computed(() =>
     this.tickets()
       .filter((t) => t.status === 'paid' && t.participant?.name)
