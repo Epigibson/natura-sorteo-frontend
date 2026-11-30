@@ -2,11 +2,11 @@
   "rewrites": [
     {
       "source": "/api/:path*",
-      "destination": "https://natura-sorteo-backend-7lxl.onrender.com/api/:path*"
+      "destination": "https://natura-sorteo-backend.vercel.app/api/:path*"
     },
     {
       "source": "/health",
-      "destination": "https://natura-sorteo-backend-7lxl.onrender.com/health"
+      "destination": "https://natura-sorteo-backend.vercel.app/health"
     }
   ],
   "headers": [
